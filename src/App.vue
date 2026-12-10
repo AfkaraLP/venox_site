@@ -87,11 +87,11 @@ onMounted(async () => {
     <div id="videos">
       <VideoGrid />
     </div>
-    <div id="music">
-      <MusicSection />
-    </div>
     <div id="gallery">
       <GallerySection />
+    </div>
+    <div id="music">
+      <MusicSection />
     </div>
     <div id="team">
       <TeamSection />
