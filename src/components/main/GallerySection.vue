@@ -110,7 +110,7 @@ function onDialogClick(e: MouseEvent) {
       <p>
         Art by Venox, come visit us on
         <a href="https://discord.gg/DqSTjtcqCN" target="_blank" rel="noopener noreferrer">Discord</a>
-        to get notified when I post new sketches.
+        to leave a cool emoji reaction or something.
       </p>
     </div>
 
