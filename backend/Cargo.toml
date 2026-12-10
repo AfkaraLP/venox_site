@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+actix-files = "0.6"
 actix-web = "4.11.0"
 anyhow = "1.0.98"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 reqwest = "0.12.15"
 rusqlite = { version = "0.37.0" }
 serde = { version = "1.0.219", features = ["derive"] }

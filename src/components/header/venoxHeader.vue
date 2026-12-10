@@ -10,6 +10,7 @@
       <a href="#music" class="nav-link">Music</a>
       <a href="#merch" class="nav-link">Merch</a>
       <a href="#videos" class="nav-link">Videos</a>
+      <a href="#gallery" class="nav-link">Gallery</a>
       <a href="#team" class="nav-link">Team</a>
       <a href="#footer" class="nav-link">Contact</a>
     </nav>
@@ -99,7 +100,8 @@ a[href="/"] {
     padding: 1rem 1.2rem;
   }
   .main-nav {
-    gap: 1.1rem;
+    gap: 0.4rem 1.1rem;
+    flex-wrap: wrap;
     margin-top: 0.7rem;
   }
   .site-title {

@@ -9,6 +9,7 @@ import ShopSection from "./components/main/ShopSection.vue"
 import MerchSection from "./components/main/MerchSection.vue"
 import SideMerchDock from "./components/main/SideMerchDock.vue"
 import TeamSection from "./components/main/TeamSection.vue"
+import GallerySection from "./components/main/GallerySection.vue"
 const featuredVideo = ref<any>(null)
 const featuredVideoError = ref<string | null>(null)
 const videoGridLoading = ref(true)
@@ -88,6 +89,9 @@ onMounted(async () => {
     </div>
     <div id="music">
       <MusicSection />
+    </div>
+    <div id="gallery">
+      <GallerySection />
     </div>
     <div id="team">
       <TeamSection />

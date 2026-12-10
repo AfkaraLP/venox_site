@@ -6,6 +6,12 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: always
+    environment:
+      DATA_DIR: /data
+      # bot that can read Venox's art channel; put it in .env next to this file
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+    volumes:
+      - backend-data:/data
     ports:
       - '9999:9999'
     expose:
@@ -20,3 +26,6 @@ services:
       - '9998:9998'
     depends_on:
       - backend
+
+volumes:
+  backend-data:

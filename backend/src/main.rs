@@ -7,11 +7,13 @@ use model::youtube::YoutubeFeed;
 use reqwest::Client;
 use rusqlite::Connection;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, RwLock};
 use util::db::{self as venox_db, get_youtube_feeds_from_db};
 
+mod gallery;
 mod model;
 mod util;
 
@@ -38,15 +40,23 @@ async fn main() -> std::io::Result<()> {
         .timeout(Duration::from_secs(20))
         .build()
         .expect("reqwest client");
-    let connection: Connection =
-        Connection::open("channels_info.db").expect("couldn't connect to database");
+    // DATA_DIR holds the database and the mirrored gallery images; mount it
+    // as a volume so neither is lost when the container is rebuilt
+    let data_dir = PathBuf::from(std::env::var("DATA_DIR").unwrap_or_else(|_| ".".into()));
+    let gallery_dir = data_dir.join("gallery");
+    std::fs::create_dir_all(&gallery_dir)?;
+    let connection: Connection = Connection::open(data_dir.join("channels_info.db"))
+        .expect("couldn't connect to database");
     venox_db::initialize_soundcloud_db(&connection).expect("initialize database");
     venox_db::initialize_youtube_db(&connection).expect("initialize database");
+    gallery::initialize_gallery_db(&connection).expect("initialize database");
     let data = AppState {
         connection: Arc::new(Mutex::new(connection)),
         sc_data: Arc::new(RwLock::new(None)),
         yt_data: Arc::new(RwLock::new(HashMap::new())),
     };
+
+    gallery::spawn_sync(client.clone(), data.connection.clone(), gallery_dir.clone());
 
     let mut store_interval = tokio::time::interval(Duration::from_secs(60));
 
@@ -94,6 +104,12 @@ async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(data.clone()))
             .service(venox_accounts)
             .service(soundcloud_data)
+            .service(gallery_groups)
+            .service(
+                actix_files::Files::new("/gallery/files", &gallery_dir)
+                    .use_etag(true)
+                    .use_last_modified(true),
+            )
     })
     .bind(("0.0.0.0", PORT))?
     .run()
@@ -132,6 +148,14 @@ async fn soundcloud_data(data: web::Data<AppState>) -> Result<impl Responder, Er
         .into_iter()
         .next();
     Ok(web::Json(serde_json::to_value(feed)?))
+}
+
+#[get("/gallery")]
+async fn gallery_groups(data: web::Data<AppState>) -> Result<impl Responder, Error> {
+    let connection = data.connection.lock().await;
+    // the frontend reaches the backend through nginx's /api/ prefix
+    let groups = gallery::get_gallery(&connection, "/api/gallery/files/").map_err(map_db_err)?;
+    Ok(web::Json(serde_json::to_value(&groups)?))
 }
 
 pub fn map_db_err(e: impl std::fmt::Debug) -> Error {

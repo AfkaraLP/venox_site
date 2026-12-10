@@ -18,7 +18,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'https://lilvenox.afkara.dev/api/',
+        // API_TARGET=http://localhost:9999 to develop against a local backend
+        target: process.env.API_TARGET ?? 'https://lilvenox.afkara.dev/api/',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/api/, '')
       }

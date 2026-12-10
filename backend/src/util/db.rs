@@ -273,31 +273,7 @@ mod tests {
     }
 
     fn setup_schema(conn: &Connection) {
-        conn.execute_batch(
-            "
-            CREATE TABLE youtube_feed (
-                id TEXT PRIMARY KEY,
-                yt_channel_id TEXT NOT NULL,
-                title TEXT NOT NULL,
-                published TEXT NOT NULL
-            );
-            
-            CREATE TABLE youtube_entry (
-                id TEXT PRIMARY KEY,
-                feed_id TEXT NOT NULL,
-                title TEXT NOT NULL,
-                author_name TEXT NOT NULL,
-                author_uri TEXT NOT NULL,
-                published TEXT NOT NULL,
-                updated TEXT NOT NULL,
-                thumbnail_url TEXT NOT NULL,
-                thumbnail_width INTEGER,
-                thumbnail_height INTEGER,
-                FOREIGN KEY(feed_id) REFERENCES youtube_feed(id) ON DELETE CASCADE
-            );
-            ",
-        )
-        .unwrap();
+        initialize_youtube_db(conn).unwrap();
     }
 
     #[test]
@@ -324,6 +300,10 @@ mod tests {
                         url: "https://img.youtube.com/vi/xyz/default.jpg".to_string(),
                         width: Some(120),
                         height: Some(90),
+                    },
+                    media_community: youtube::MediaCommunity {
+                        star_rating: youtube::StarRating { count: 3 },
+                        statistics: youtube::Statistics { views: 42 },
                     },
                 },
             }],
