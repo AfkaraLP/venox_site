@@ -28,6 +28,10 @@ pub const VENOX_USER_ID: &str = "292596198119047168";
 const SAME_PIECE_MIN_SIMILARITY: f64 = 0.75;
 /// Variants posted in separate messages must be at most this far apart.
 const SAME_PIECE_WINDOW_MS: u64 = 6 * 60 * 60 * 1000;
+/// Messages whose images are all one piece even though the matcher can't
+/// tell: recompositions with a different crop, zoom and text layout.
+/// "did you say potential" (square icon + wide banner).
+const ONE_PIECE_MESSAGES: &[&str] = &["1548418951023829155"];
 
 const THUMB_MAX_EDGE: u32 = 720;
 const LARGE_MAX_EDGE: u32 = 2048;
@@ -386,12 +390,9 @@ struct Processed {
 }
 
 /// JPEG rendition no larger than `max_edge`, transparency flattened onto white.
-fn save_jpeg(img: &DynamicImage, max_edge: u32, quality: u8, path: &Path) -> Result<()> {
-    let img = if img.width() > max_edge || img.height() > max_edge {
-        img.resize(max_edge, max_edge, image::imageops::FilterType::Lanczos3)
-    } else {
-        img.clone()
-    };
+/// Transparency flattened onto white. Transparent PNGs store their empty
+/// pixels as black, which would otherwise hide black line art entirely.
+fn on_white(img: &DynamicImage) -> image::RgbImage {
     let rgba = img.to_rgba8();
     let mut rgb = image::RgbImage::new(rgba.width(), rgba.height());
     for (d, s) in rgb.pixels_mut().zip(rgba.pixels()) {
@@ -400,6 +401,16 @@ fn save_jpeg(img: &DynamicImage, max_edge: u32, quality: u8, path: &Path) -> Res
             d[c] = ((u16::from(s[c]) * a + 255 * (255 - a)) / 255) as u8;
         }
     }
+    rgb
+}
+
+fn save_jpeg(img: &DynamicImage, max_edge: u32, quality: u8, path: &Path) -> Result<()> {
+    let img = if img.width() > max_edge || img.height() > max_edge {
+        img.resize(max_edge, max_edge, image::imageops::FilterType::Lanczos3)
+    } else {
+        img.clone()
+    };
+    let rgb = on_white(&img);
     let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
     rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality))?;
     Ok(())
@@ -416,7 +427,7 @@ fn process(bytes: &[u8], id: &str, dir: &Path) -> Result<Processed> {
     };
     let img = image::load_from_memory_with_format(bytes, format)?;
     let (width, height) = img.dimensions();
-    let fingerprint = fingerprint(&img);
+    let fingerprint = fingerprint(&DynamicImage::ImageRgb8(on_white(&img)));
 
     let file = format!("{id}.{ext}");
     std::fs::write(dir.join(&file), bytes)?;
@@ -466,6 +477,8 @@ pub fn initialize_gallery_db(connection: &Connection) -> Result<()> {
 #[derive(Serialize, Clone, Debug)]
 pub struct GalleryImage {
     pub id: String,
+    #[serde(skip)]
+    pub message_id: String,
     pub posted_at: u64,
     pub caption: String,
     pub filename: String,
@@ -500,6 +513,7 @@ fn load_images(connection: &Connection, files_prefix: &str) -> Result<Vec<Galler
     let rows = stmt.query_map([], |r| {
         Ok(GalleryImage {
             id: r.get(0)?,
+            message_id: r.get(1)?,
             posted_at: snowflake_ms(&r.get::<_, String>(1)?),
             caption: r.get(2)?,
             filename: r.get(3)?,
@@ -539,6 +553,16 @@ fn same_piece(a: &GalleryImage, b: &GalleryImage) -> Option<f64> {
 pub fn group_images(images: Vec<GalleryImage>) -> Vec<GalleryGroup> {
     let mut groups: Vec<Vec<GalleryImage>> = Vec::new();
     for img in images {
+        if ONE_PIECE_MESSAGES.contains(&img.message_id.as_str()) {
+            if let Some(g) = groups
+                .iter_mut()
+                .rev()
+                .find(|g| g.iter().any(|o| o.message_id == img.message_id))
+            {
+                g.push(img);
+                continue;
+            }
+        }
         let target = groups
             .iter()
             .enumerate()
@@ -709,6 +733,7 @@ mod tests {
     fn img(id: &str, msg: &str, w: u32, h: u32, fingerprint: Vec<u8>) -> GalleryImage {
         GalleryImage {
             id: id.into(),
+            message_id: msg.into(),
             posted_at: snowflake_ms(msg),
             caption: String::new(),
             filename: String::new(),
@@ -783,12 +808,34 @@ mod tests {
         }
         let crop = image::imageops::crop_imm(&base, 110, 0, 400, 400).to_image();
         let other = drawing(99, 600, 400);
+        // the same line art as a transparent PNG (empty pixels stored black)
+        let transparent = image::RgbaImage::from_fn(600, 400, |x, y| {
+            let p = base.get_pixel(x, y);
+            if p[0] == 255 { image::Rgba([0, 0, 0, 0]) } else { image::Rgba([p[0], p[1], p[2], 255]) }
+        });
+        let s_alpha = similarity(
+            &fp(&base),
+            &fingerprint(&DynamicImage::ImageRgb8(on_white(&DynamicImage::ImageRgba8(transparent)))),
+        );
+        assert!(s_alpha >= SAME_PIECE_MIN_SIMILARITY, "transparent {s_alpha}");
         let s_relit = similarity(&fp(&base), &fp(&relit));
         let s_crop = similarity(&fp(&base), &fp(&crop));
         let s_other = similarity(&fp(&base), &fp(&other));
         assert!(s_relit >= SAME_PIECE_MIN_SIMILARITY, "relit {s_relit}");
         assert!(s_crop >= SAME_PIECE_MIN_SIMILARITY, "crop {s_crop}");
         assert!(s_other < SAME_PIECE_MIN_SIMILARITY, "other {s_other}");
+    }
+
+    #[test]
+    fn one_piece_messages_group_regardless_of_match() {
+        let msg = ONE_PIECE_MESSAGES[0];
+        let a: Vec<u8> = [vec![16u8, 16], (0..256u32).map(|i| (i * 31 % 251) as u8).collect()].concat();
+        let b: Vec<u8> = [vec![16u8, 16], (0..256u32).map(|i| (i * 97 % 251) as u8).collect()].concat();
+        let groups = group_images(vec![
+            img("p1", msg, 440, 440, a),
+            img("p2", msg, 860, 493, b),
+        ]);
+        assert_eq!(groups.len(), 1);
     }
 
     #[test]
@@ -820,7 +867,7 @@ mod tests {
                 let Ok(bytes) = std::fs::read(dir.join(&s.id)) else { continue };
                 let Ok(i) = image::load_from_memory(&bytes) else { continue };
                 let (w, h) = i.dimensions();
-                let mut g = img(&s.id, &s.message_id, w, h, fingerprint(&i));
+                let mut g = img(&s.id, &s.message_id, w, h, fingerprint(&DynamicImage::ImageRgb8(on_white(&i))));
                 g.caption = caption(m).chars().take(40).collect();
                 images.push(g);
             }

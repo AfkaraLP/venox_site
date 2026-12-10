@@ -107,7 +107,11 @@ function onDialogClick(e: MouseEvent) {
   <section v-if="groups.length" class="gallery-section" aria-labelledby="gallery-title">
     <div class="gallery-head">
       <h2 id="gallery-title">Gallery</h2>
-      <p>Art by Venox, straight from the Discord art channel.</p>
+      <p>
+        Art by Venox, come visit us on
+        <a href="https://discord.gg/DqSTjtcqCN" target="_blank" rel="noopener noreferrer">Discord</a>
+        to get notified when I post new sketches.
+      </p>
     </div>
 
     <ul class="gallery-grid">
@@ -218,6 +222,9 @@ function onDialogClick(e: MouseEvent) {
   color: rgb(var(--vnx-pink));
   font-family: var(--font-vnx);
   font-size: 2rem;
+}
+.gallery-head p a {
+  color: rgb(var(--vnx-pink));
 }
 .gallery-head p {
   margin: 0;
