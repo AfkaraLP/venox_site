@@ -19,10 +19,8 @@ mod util;
 
 const PORT: u16 = 9999;
 
-const VENOX_YT_ACCOUNT_IDS: [&str; 2] = [
-    "UC3Olgcd6HHw1XSfnqKAqm9g",
-    "UCh8XttfpNZxg2Q27iZ8DXcg",
-];
+// Venox Arts. (TinyVenox, UC3Olgcd6HHw1XSfnqKAqm9g, was dropped from the site.)
+const VENOX_YT_ACCOUNT_IDS: [&str; 1] = ["UCh8XttfpNZxg2Q27iZ8DXcg"];
 
 const VENOX_SOUNDCLOUD_ID: &str = "001310885850";
 
