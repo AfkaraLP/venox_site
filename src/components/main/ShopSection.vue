@@ -9,7 +9,7 @@
     >
       <span class="shop-sticker" aria-hidden="true">OFFICIAL COLLAB</span>
       <img
-        src="https://www.plushshop.com/cdn/shop/files/venoxmeow-pre-order-ship-by-nov-15-dec-wan-ou-375.webp?v=1791303447&width=1100"
+        :src="plushImg"
         alt="Venoxmeow plush product"
         fetchpriority="high"
       />
@@ -34,6 +34,10 @@
     </div>
   </section>
 </template>
+
+<script setup lang="ts">
+import plushImg from "../../assets/images/venoxmeow-plush.jpg"
+</script>
 
 <style scoped>
 .shop-feature {
