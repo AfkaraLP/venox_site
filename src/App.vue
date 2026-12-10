@@ -85,10 +85,13 @@ onMounted(async () => {
       {{ featuredVideoError }}
     </div>
     <div id="videos">
-      <VideoGrid />
-    </div>
-    <div id="gallery">
-      <GallerySection />
+      <VideoGrid>
+        <template #after-art>
+          <div id="gallery">
+            <GallerySection />
+          </div>
+        </template>
+      </VideoGrid>
     </div>
     <div id="music">
       <MusicSection />

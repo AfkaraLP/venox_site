@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import PlayButton from './PlayButton.vue'
 
 interface VideoEntry {
@@ -28,6 +28,21 @@ function formatNumber(num: number): string {
 }
 
 const feeds = ref<ChannelFeed[]>([])
+
+// The art channel comes first and the `after-art` slot (the gallery) sits
+// right below it, above the music channel. The backend returns the feeds in
+// no fixed order.
+const ART_FEED_TITLE = 'Venox Arts'
+type Row =
+  | { kind: 'slot'; key: string }
+  | { kind: 'feed'; key: string; feed: ChannelFeed; channelIdx: number }
+const rows = computed<Row[]>(() => {
+  const slot: Row = { kind: 'slot', key: 'after-art' }
+  if (loading.value || error.value) return [slot]
+  const all: Row[] = feeds.value.map((feed, channelIdx) => ({ kind: 'feed', key: feed.title, feed, channelIdx }))
+  const isArt = (r: Row) => r.kind === 'feed' && r.feed.title === ART_FEED_TITLE
+  return [...all.filter(isArt), slot, ...all.filter(r => !isArt(r))]
+})
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -124,23 +139,24 @@ onMounted(async () => {
       </div>
     </div>
     <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else>
-      <div v-for="(feed, channelIdx) in feeds" :key="feed.title" class="channel-section">
+    <template v-for="row in rows" :key="row.key">
+      <slot v-if="row.kind === 'slot'" name="after-art" />
+      <div v-else class="channel-section">
         <div class="channel-header">
           <h3 class="channel-title">
-            <a v-if="feed.channelId" :href="'https://www.youtube.com/channel/UC' + feed.channelId" target="_blank" rel="noopener noreferrer">{{ feed.title }}</a>
-            <span v-else>{{ feed.title }}</span>
+            <a v-if="row.feed.channelId" :href="'https://www.youtube.com/channel/UC' + row.feed.channelId" target="_blank" rel="noopener noreferrer">{{ row.feed.title }}</a>
+            <span v-else>{{ row.feed.title }}</span>
           </h3>
-          <div v-if="feed.description" class="channel-desc">{{ feed.description }}</div>
+          <div v-if="row.feed.description" class="channel-desc">{{ row.feed.description }}</div>
         </div>
         <div
           class="side-scroll-grid"
         >
-          <div class="video-card" v-for="(video, idx) in feed.entry" :key="video.id">
+          <div class="video-card" v-for="(video, idx) in row.feed.entry" :key="video.id">
             <div class="video-embed">
-              <template v-if="playingIndexes[channelIdx] !== idx">
+              <template v-if="playingIndexes[row.channelIdx] !== idx">
                 <img :src="video.group.thumbnail.url" :alt="video.title" />
-                <PlayButton :size="54" @click="playVideo(channelIdx, idx)" />
+                <PlayButton :size="54" @click="playVideo(row.channelIdx, idx)" />
               </template>
               <template v-else>
                 <iframe
@@ -166,7 +182,7 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-    </div>
+    </template>
   </section>
 </template>
 
