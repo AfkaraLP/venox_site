@@ -16,7 +16,7 @@
       <span class="shop-shine" aria-hidden="true"></span>
     </a>
     <div class="shop-copy">
-      <p class="shop-eyebrow">THE VENoxMEOW PLUSH</p>
+      <p class="shop-eyebrow">THE VENOXMEOW PLUSH</p>
       <h1 id="shop-title">Meet your new<br /><span>favorite meow.</span></h1>
       <p class="shop-description">
         Venoxmeow — a plush personally designed by Venox’s dad himself.
